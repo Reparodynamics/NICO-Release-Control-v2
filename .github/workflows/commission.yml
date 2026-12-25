@@ -1,0 +1,69 @@
+name: Controller commissioning only
+on: workflow_dispatch
+permissions: {}
+concurrency:
+  group: controller-commission-1953-v1
+  cancel-in-progress: false
+jobs:
+  preflight:
+    if: >-
+      github.repository_id == '1510985671' && github.repository_owner_id == '373341702' &&
+      github.actor_id == '235159333' &&
+      github.ref == 'refs/heads/main' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Verify controller and unclaimed slot
+        env:
+          READ_OR_CLAIM: ${{ github.token }}
+        run: python3 -IBS commission.py
+  claim:
+    needs: preflight
+    if: >-
+      github.repository_id == '1510985671' && github.repository_owner_id == '373341702' &&
+      github.actor_id == '235159333' &&
+      github.ref == 'refs/heads/main' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      actions: read
+    environment:
+      name: nico-publisher-admission
+      deployment: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Contend for one commissioning slot
+        env:
+          READ_OR_CLAIM: ${{ github.token }}
+        run: python3 -IBS commission.py
+  readback:
+    needs: claim
+    if: >-
+      github.repository_id == '1510985671' && github.repository_owner_id == '373341702' &&
+      github.actor_id == '235159333' &&
+      github.ref == 'refs/heads/main' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Independently read occupied slot
+        env:
+          READ_OR_CLAIM: ${{ github.token }}
+        run: python3 -IBS commission.py
